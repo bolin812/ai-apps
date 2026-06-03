@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Sentence, ExpertFeedback } from "../types";
 import { diffWords, DiffPart } from "../utils/diff";
-import { Play, Volume2, HelpCircle, CheckCircle2, RefreshCw, Send, Sliders, AlertCircle, Sparkles, ChevronRight } from "lucide-react";
+import { Play, Pause, Volume2, HelpCircle, CheckCircle2, RefreshCw, Send, Sliders, AlertCircle, Sparkles, ChevronRight } from "lucide-react";
 
 interface SentenceCardProps {
   sentence: Sentence;
@@ -26,6 +26,10 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
   const [expertReview, setExpertReview] = useState<ExpertFeedback | null>(null);
   const [errorReview, setErrorReview] = useState<string | null>(null);
 
+  // Audio Playback states
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playProgress, setPlayProgress] = useState(0);
+
   // Trigger speech synthesis initialization
   useEffect(() => {
     if ("speechSynthesis" in window) {
@@ -39,6 +43,30 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
     };
   }, [sentence]);
 
+  // Handle smooth playback progress simulation when speaking is active
+  useEffect(() => {
+    let interval: any = null;
+    if (isPlaying) {
+      // Estimate speaking duration (approx 4.5s for 10 average words at 1.0x speed)
+      const wordsCount = sentence.sentence.split(/\s+/).filter(Boolean).length || 5;
+      const estimatedDurationMs = (wordsCount * 380 + 500) / speed;
+      const startTime = Date.now();
+
+      interval = setInterval(() => {
+        const elapsed = Date.now() - startTime;
+        const pct = Math.min(Math.round((elapsed / estimatedDurationMs) * 100), 98);
+        setPlayProgress(pct);
+      }, 50);
+    } else {
+      setPlayProgress(0);
+    }
+    return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+  }, [isPlaying, sentence, speed]);
+
   // Clean state when moving to another sentence
   useEffect(() => {
     setUserDictation("");
@@ -47,18 +75,54 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
     setDiffResult([]);
     setExpertReview(null);
     setErrorReview(null);
+    setIsPlaying(false);
+    setPlayProgress(0);
   }, [sentence]);
 
-  // Handle Speech Synthesis verbal playback
+  // Handle Speech Synthesis verbal playback with Play/Pause state and boundary events
   const playSpeech = () => {
     if (!("speechSynthesis" in window)) {
       alert("抱歉，您的浏览器不支持 Web Speech API 声音播放。建议在 Chrome 或 Edge 浏览器打开。");
       return;
     }
+
+    if (isPlaying) {
+      window.speechSynthesis.cancel();
+      setIsPlaying(false);
+      setPlayProgress(0);
+      return;
+    }
+
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(sentence.sentence);
     utterance.lang = "en-US";
     utterance.rate = speed;
+
+    utterance.onstart = () => {
+      setIsPlaying(true);
+      setPlayProgress(0);
+    };
+
+    utterance.onend = () => {
+      setIsPlaying(false);
+      setPlayProgress(100);
+      setTimeout(() => setPlayProgress(0), 400); // graceful clear
+    };
+
+    utterance.onerror = () => {
+      setIsPlaying(false);
+      setPlayProgress(0);
+    };
+
+    utterance.onboundary = (event) => {
+      if (event.name === "word") {
+        const charIndex = event.charIndex;
+        const totalLen = sentence.sentence.length || 1;
+        const boundaryPct = Math.min(Math.round((charIndex / totalLen) * 100), 100);
+        // Only override if ahead of simulated estimation for precision
+        setPlayProgress((prev) => Math.max(prev, boundaryPct));
+      }
+    };
     
     // Attempt standard female/male english voice if configured
     const voices = window.speechSynthesis.getVoices();
@@ -118,10 +182,10 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
       {/* Upper Tracker & Stepper */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-4 border-b border-[#E6DCD2]/50">
         <div>
-          <span className="text-xs font-mono font-medium text-khaki-dark bg-cream px-2 py-1 rounded-md border border-[#E6DCD2]/40">
+          <span className="text-sm font-mono font-bold text-khaki-dark bg-cream px-2 py-1 rounded-md border border-[#E6DCD2]/40">
             SENTENCE {index + 1} OF {total}
           </span>
-          <h3 className="text-sm font-bold text-wood font-sans mt-2">
+          <h3 className="text-lg font-bold text-wood font-sans mt-2">
             当前特训单句诊断
           </h3>
         </div>
@@ -164,7 +228,7 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
               : "bg-white/40 border-[#E6DCD2]/60 filter grayscale-30"
           }`}>
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-bold text-wood uppercase tracking-wide flex items-center gap-1.5">
+              <span className="text-sm font-bold text-wood uppercase tracking-wide flex items-center gap-1.5 flex-wrap">
                 <Volume2 className="w-4 h-4 text-[#A78B8D]" />
                 [步骤 1: 盲听特训]
               </span>
@@ -184,15 +248,23 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
               <button
                 type="button"
                 onClick={playSpeech}
-                className="w-14 h-14 rounded-full bg-softpink hover:bg-[#DEB0B3] active:scale-95 text-wood shadow-md hover:shadow-lg hover:shadow-softpink/20 transition-all flex items-center justify-center cursor-pointer group"
-                title="播放原音频"
+                className={`w-14 h-14 rounded-full transition-all flex items-center justify-center cursor-pointer group shadow-md hover:shadow-lg ${
+                  isPlaying 
+                    ? "bg-[#E8C5C8] text-wood animate-pulse shadow-softpink/40 scale-102" 
+                    : "bg-softpink hover:bg-[#DEB0B3] active:scale-95 text-wood hover:shadow-softpink/20"
+                }`}
+                title={isPlaying ? "暂停播放" : "播放原音频"}
               >
-                <Play className="w-6 h-6 text-wood fill-wood group-hover:scale-105 transition-transform" />
+                {isPlaying ? (
+                  <Pause className="w-6 h-6 text-wood fill-transparent stroke-wood stroke-[2.5px]" />
+                ) : (
+                  <Play className="w-6 h-6 text-wood fill-wood group-hover:scale-105 transition-transform" />
+                )}
               </button>
               
               <div className="flex-1 space-y-1">
                 <div className="flex justify-between items-center text-xs">
-                  <span className="text-wood/50 flex items-center gap-1">
+                  <span className="text-wood font-semibold flex items-center gap-1">
                     <Sliders className="w-3.5 h-3.5 text-khaki" />
                     调节特训语速
                   </span>
@@ -227,6 +299,25 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
               </div>
             </div>
 
+            {/* Playback progress tracker */}
+            <div className="mb-4 bg-[#E6DCD2]/25 border border-[#E6DCD2]/45 rounded-xl p-3.5 space-y-1.5 font-sans">
+              <div className="flex justify-between items-center text-xs text-wood/80">
+                <span className="flex items-center gap-1.5 font-semibold text-wood">
+                  <span className={`w-2 h-2 rounded-full ${isPlaying ? "bg-[#B93A3E] animate-pulse" : "bg-wood/40"}`} />
+                  {isPlaying ? "正在播放听力原声..." : "原声未播放 / 播放已结束"}
+                </span>
+                <span className="font-mono font-bold text-wood">
+                  {isPlaying ? Math.round(playProgress) : 0}%
+                </span>
+              </div>
+              <div className="w-full bg-[#E6DCD2]/50 rounded-full h-2 overflow-hidden shadow-inner relative">
+                <div
+                  className="bg-softpink h-full rounded-full transition-all duration-150 ease-out"
+                  style={{ width: `${isPlaying ? playProgress : 0}%` }}
+                />
+              </div>
+            </div>
+
             {step === 1 && (
               <button
                 type="button"
@@ -248,7 +339,7 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
                 : "bg-[#E6DCD2]/10 border-[#E6DCD2]/30 opacity-60 pointer-events-none"
           }`}>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-wood uppercase tracking-wide flex items-center gap-1.5">
+              <span className="text-sm font-bold text-wood uppercase tracking-wide flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-[#A78B8D]" />
                 [步骤 2: 键盘听写敲入]
               </span>
@@ -292,7 +383,7 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
               
               {/* Diff Result Card */}
               <div className="p-4 bg-[#F2F4F2] border border-[#CDE0CD] rounded-2xl">
-                <h4 className="text-xs font-bold text-[#2E4D2E] mb-2 uppercase tracking-wider flex items-center gap-1.5">
+                <h4 className="text-sm font-bold text-[#2E4D2E] mb-2 uppercase tracking-wider flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-[#437A43]" />
                   听写差异逐词定位核对：
                 </h4>
@@ -350,7 +441,7 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
 
               {/* Sound Phenonema Card list */}
               <div className="p-4 bg-white border border-[#E6DCD2] rounded-2xl">
-                <h4 className="text-xs font-semibold text-wood/80 mb-2.5 uppercase tracking-wider">
+                <h4 className="text-sm font-bold text-wood mb-2.5 uppercase tracking-wider">
                   🔍 句中发音/弱读现象拆解：
                 </h4>
                 <div className="space-y-2.5">
@@ -374,7 +465,7 @@ export default function SentenceCard({ sentence, index, total, onNext, onPrev }:
               <div className="bg-[#4A3E3D]/5 border-2 border-dashed border-[#E6DCD2] rounded-2xl p-4 transition-all">
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div>
-                    <h5 className="text-xs font-bold text-wood flex items-center gap-1">
+                    <h5 className="text-sm font-bold text-wood flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-khaki" />
                       毒舌诊断专家一对一深度门诊
                     </h5>

@@ -157,15 +157,15 @@ export default function App() {
             {sentences.length > 0 && (
               <div className="bg-white border border-[#E6DCD2] rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between mb-3.5 pb-2 border-b border-cream">
-                  <h4 className="text-xs font-bold text-wood uppercase tracking-wide flex items-center gap-1">
+                  <h4 className="text-sm font-bold text-wood uppercase tracking-wide flex items-center gap-1.5">
                     <Compass className="w-4 h-4 text-khaki-dark" />
                     听力特训进度台
                   </h4>
                   <button
                     onClick={clearCurrentTraining}
-                    className="text-[10px] text-xs font-semibold text-[#8A5A5C] hover:underline flex items-center gap-0.5 cursor-pointer"
+                    className="text-xs font-semibold text-[#8A5A5C] hover:underline flex items-center gap-0.5 cursor-pointer"
                   >
-                    <RefreshCw className="w-3 h-3" />
+                    <RefreshCw className="w-3.5 h-3.5" />
                     清空重来
                   </button>
                 </div>
@@ -188,7 +188,7 @@ export default function App() {
 
                   {/* Interactive tracking block */}
                   <div className="mt-4 pt-1 bg-cream/30 border border-[#E6DCD2]/30 p-3 rounded-xl space-y-2">
-                    <span className="text-[10px] font-bold text-khaki-dark block">当前拆解句子清单：</span>
+                    <span className="text-xs font-bold text-khaki-dark block">当前拆解句子清单：</span>
                     <div className="max-h-[140px] overflow-y-auto pr-1 space-y-1.5">
                       {sentences.map((sent, sIdx) => (
                         <button

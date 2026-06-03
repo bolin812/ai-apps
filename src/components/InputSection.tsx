@@ -48,7 +48,7 @@ export default function InputSection({ onDiagnose, isLoading }: InputSectionProp
       {/* Custom Textarea submit */}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="article-input" className="block text-xs font-semibold text-[#4A3E3D]/70 mb-1.5">
+          <label htmlFor="article-input" className="block text-sm font-semibold text-[#4A3E3D] mb-1.5">
             直接粘贴你想透设诊断的连贯英文长句/段落：
           </label>
           <textarea
