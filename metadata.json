@@ -1,0 +1,6 @@
+{
+  "name": "大学英语听力特训诊断",
+  "description": "提供大学英语听力一站式诊断与拼写训练，具备科学单句拆解、盲听对比、听写纠错诊断、硬核中文拟音与命题设坑点深度剖析功能。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
